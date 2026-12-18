@@ -1,0 +1,13 @@
+# 법인(CEO) 기초 정보 — 초안. 사업자등록번호·재무제표 원본은 이 폼으로 받지 않는다.
+id: ceo
+title: 법인(CEO) 기초 정보
+version: 1
+order: 60
+description: 법인 컨설팅 기초 정보(초안)
+sections:
+  - title: 법인 개요
+    fields:
+      - { id: industry, label: 업종, type: text, required: true, maxLength: 50, purpose: 컨설팅 방향 확인 }
+      - { id: founded, label: 설립연도, type: number, min: 1900, max: 2100, purpose: 컨설팅 참고 }
+      - { id: employees, label: 직원 수, type: radio, options: [5인 미만, 5~49인, 50~299인, 300인 이상], purpose: 컨설팅 참고 }
+      - { id: interests, label: 관심 분야, type: checkbox, options: [가업승계, 임원 퇴직금, 대표 유고 대비, 미처분이익잉여금, 기타], purpose: 컨설팅 방향 확인 }

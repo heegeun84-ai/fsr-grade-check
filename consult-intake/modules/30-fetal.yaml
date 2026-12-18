@@ -1,0 +1,23 @@
+# 태아 모듈
+# 출산 예정일·임신 주수·다태 여부는 민감정보로 보고 별도 동의 시에만 노출한다.
+# 병력·시험관 시술 여부 등 건강 고지 정보는 받지 않는다.
+id: fetal
+title: 태아보험
+version: 1
+order: 30
+description: 태아보험 설계용(출산 예정일 등은 민감정보 별도 동의 시에만 입력)
+notice: 건강 관련 고지는 청약 단계에서 보험회사 공식 절차로 진행됩니다. 이 화면에서는 병력·시험관 시술 여부 등 건강 정보를 받지 않습니다.
+sensitiveHint: 출산 예정일·임신 주수는 '건강 관련 정보 처리 동의(선택)'에 동의하신 경우에만 입력할 수 있어요. 동의하지 않으셔도 상담에는 불이익이 없으며, 상담 때 말씀해 주셔도 됩니다.
+sections:
+  - title: 태아 정보
+    fields:
+      - { id: dueDate, label: 출산 예정일, type: date, sensitive: true, purpose: 가입 가능 시기 확인 }
+      - { id: weeks, label: 현재 임신 주수, type: number, unit: 주, min: 1, max: 42, sensitive: true, purpose: 가입 가능 시기 확인 }
+      - { id: multiple, item: "단태아·다태아 여부", label: 단태아·다태아, type: radio, options: [단태아, "다태아(쌍둥이 이상)", 아직 모름], sensitive: true, purpose: 설계 참고 }
+      - { id: motherBirth, item: "산모 생년월일", label: 산모 생년월일(기본 정보에 적은 분과 다른 경우), type: date, purpose: 계약자 확인 }
+      - id: coverage
+        item: "관심 보장"
+        label: 관심 있는 보장
+        type: checkbox
+        options: [선천이상, "입원·수술", "저체중·미숙아", "출생 후 어린이 질병·상해", "잘 모르겠음(상담 때 안내 희망)"]
+        purpose: 보장 설계 방향 확인

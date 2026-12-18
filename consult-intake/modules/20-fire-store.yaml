@@ -1,0 +1,54 @@
+# 화재 — 매장·사업장
+# 사업주 주민등록번호는 받지 않는다(성함·관계만). 건축물대장은 설계사가 직접 확인한다.
+id: fireStore
+title: 화재보험 — 매장·사업장
+version: 1
+order: 20
+description: 매장(음식점·소매점 등) 화재보험 설계용
+sections:
+  - title: 매장 기본 정보
+    fields:
+      - { id: storeName, label: 매장명, type: text, maxLength: 50, purpose: 계약 대상 확인 }
+      - { id: openDate, item: "오픈일", label: "오픈일(예정일)", type: date, purpose: 보험 개시일 설계 }
+      - { id: bizType, label: 업종, type: text, required: true, maxLength: 50, placeholder: "예: 한식 음식점, 카페, 의류 소매", purpose: 업종별 위험 확인 }
+      - { id: isRestaurant, item: "음식점 여부", label: 음식점(식품 조리·판매)인가요?, type: yesno, required: true, purpose: 음식점 추가 확인 }
+      - { id: region, label: "매장 소재지(시·군·구)", type: text, required: true, maxLength: 40, placeholder: "예: 경기 수원시 영통구", purpose: 소재지 위험 확인 }
+      - { id: addressDetail, label: 상세 주소(도로명), type: text, maxLength: 100, help: 정확한 설계를 원하시면 적어 주세요. 비워 두셔도 됩니다., purpose: 건축물대장 확인 }
+      - { id: area, label: 매장 면적, type: number, unit: 평, required: true, min: 1, max: 100000, purpose: 보험가액 산정 }
+      - { id: ownership, label: 소유·임차 구분, type: radio, options: [소유, 임차], required: true, purpose: 보험 목적물 결정 }
+      - { id: ownerName, item: "사업주 성함", label: 사업주 성함(본인과 다른 경우), type: text, maxLength: 30, purpose: 계약자 확인 }
+      - { id: ownerRelation, item: "사업주와의 관계", label: 사업주와의 관계, type: text, maxLength: 30, placeholder: "예: 배우자, 동업자", showIf: { field: ownerName }, purpose: 계약자 확인 }
+
+  - title: 건물 정보
+    description: 모르시는 항목은 '잘 모르겠음'을 골라 주세요. 건축물대장은 제가 확인하겠습니다.
+    fields:
+      - { id: structure, label: 건물 구조, type: radio, options: [철근콘크리트, "조적(벽돌)", 샌드위치패널, 철골, 목조, 잘 모르겠음], required: true, purpose: 건물 급수 판단 }
+      - { id: floorsAbove, label: 건물 지상 층수, type: number, unit: 층, min: 1, max: 200, purpose: 건물 규모 확인 }
+      - { id: floorsBelow, label: 건물 지하 층수, type: number, unit: 층, min: 0, max: 20, purpose: 건물 규모 확인 }
+      - { id: storeFloor, label: 매장 위치 층, type: text, required: true, maxLength: 20, placeholder: "예: 1층, 지하 1층", purpose: 위험 확인 }
+      - { id: floorUses, item: "층별 업종", label: 건물 층별 업종, type: textarea, maxLength: 300, placeholder: "예: 1층 편의점, 2층 학원, 3층 주택", purpose: 인접 위험 확인 }
+      - { id: fireDoor, item: "방화문 설치 여부", label: 층마다 방화문이 있나요?, type: radio, options: [모든 층 설치, 일부 층만 설치, 없음, 잘 모르겠음], purpose: 방화 설비 확인 }
+      - { id: gas, item: "사용 가스", label: 사용하는 가스, type: radio, options: [도시가스, LPG, 사용 안 함, 잘 모르겠음], required: true, purpose: 화재 위험 확인 }
+
+  - title: 보험 가입 금액 참고
+    description: 대략적인 금액이면 충분해요(만원 단위).
+    fields:
+      - { id: interior, item: "시설·인테리어 금액", label: "시설·인테리어", type: number, unit: 만원, min: 0, max: 10000000, purpose: 보험가액 산정 }
+      - { id: fixtures, item: "집기·비품 금액", label: 집기·비품, type: number, unit: 만원, min: 0, max: 10000000, purpose: 보험가액 산정 }
+      - { id: stock, item: "재고 금액", label: "재고(동산)", type: number, unit: 만원, min: 0, max: 10000000, purpose: 보험가액 산정 }
+      - { id: hasFire, item: "기존 화재보험 가입 여부", label: 현재 화재보험에 가입되어 있나요?, type: yesno, purpose: 기존 계약 확인 }
+      - { id: fireExpiry, label: 기존 화재보험 만기(연·월), type: month, showIf: { field: hasFire, equals: 예 }, purpose: 갱신 시점 확인 }
+
+  - title: 음식점 추가 확인
+    showIf: { field: isRestaurant, equals: 예 }
+    fields:
+      - { id: alcohol, item: "주류 판매 여부", label: 술을 판매하나요?, type: yesno, required: true, purpose: 업종 위험 확인 }
+      - { id: rawFood, item: "회류 판매 여부", label: "회류(스시·초밥·육회 등)를 판매하나요?", type: yesno, required: true, purpose: 음식물배상책임 확인 }
+      - { id: separateSpace, item: "별도 작업장·창고 여부", label: 매장 건물과 분리된 별도 작업장·창고가 있나요?, type: yesno, required: true, purpose: 보험 목적물 확인 }
+      - id: mandatory
+        item: "의무보험 해당 여부"
+        label: 의무가입 대상(다중이용업소 등)으로 안내받으신 적이 있나요?
+        type: radio
+        options: [안내받았음, 해당 없음, 잘 모르겠음]
+        help: 잘 모르셔도 괜찮아요. 위생과·소방서 기준으로 제가 확인하겠습니다.
+        purpose: 의무보험 해당 여부 확인

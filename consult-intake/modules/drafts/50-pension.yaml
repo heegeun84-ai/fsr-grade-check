@@ -1,0 +1,12 @@
+# 연금·저축 — 초안
+id: pension
+title: 연금·저축
+version: 1
+order: 50
+description: 연금·저축 설계용(초안)
+sections:
+  - title: 목표
+    fields:
+      - { id: goal, label: 준비 목적, type: checkbox, options: [노후 연금, 자녀 교육, 목돈 마련, 세제 혜택], required: true, purpose: 설계 방향 확인 }
+      - { id: monthly, label: 월 납입 가능 금액, type: number, unit: 만원, min: 1, max: 10000, purpose: 설계 }
+      - { id: startAge, label: 연금 개시 희망 나이, type: number, unit: 세, min: 40, max: 90, purpose: 설계 }

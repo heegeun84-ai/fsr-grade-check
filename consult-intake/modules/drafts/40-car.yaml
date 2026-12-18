@@ -1,0 +1,13 @@
+# 자동차 — 초안
+id: car
+title: 자동차보험
+version: 1
+order: 40
+description: 자동차보험 설계용(초안)
+sections:
+  - title: 차량 정보
+    fields:
+      - { id: carModel, label: 차종·연식, type: text, required: true, maxLength: 50, placeholder: "예: 쏘나타 2021년식", purpose: 보험료 산출 }
+      - { id: usage, label: 차량 용도, type: radio, options: [출퇴근·개인, 영업용, 업무용(법인)], required: true, purpose: 보험료 산출 }
+      - { id: driverRange, label: 운전자 범위, type: radio, options: [본인만, 부부, 가족, 누구나], required: true, purpose: 설계 }
+      - { id: expiry, label: 현재 보험 만기(연·월), type: month, purpose: 갱신 시점 확인 }

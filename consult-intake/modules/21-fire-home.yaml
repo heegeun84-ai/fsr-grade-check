@@ -1,0 +1,31 @@
+# 화재 — 주택
+# 계약자·공동명의자 주민등록번호는 받지 않는다(성함·관계, 공동명의 여부만).
+id: fireHome
+title: 화재보험 — 주택
+version: 1
+order: 21
+description: 주택(아파트·빌라·단독 등) 화재보험 설계용
+sections:
+  - title: 거주·명의
+    fields:
+      - { id: residence, label: 거주 형태, type: radio, options: [자가 거주, 전세 거주, 월세 거주, "임대 중(직접 거주 안 함)"], required: true, purpose: 보험 목적물 결정 }
+      - { id: holderSelf, item: "명의자 본인 여부", label: 주택 계약서(또는 등기)상 명의자가 본인인가요?, type: yesno, required: true, purpose: 계약자 확인 }
+      - { id: holderName, item: "명의자 성함", label: 명의자 성함, type: text, maxLength: 30, showIf: { field: holderSelf, equals: 아니오 }, purpose: 계약자 확인 }
+      - { id: holderRelation, item: "명의자와의 관계", label: 명의자와의 관계, type: text, maxLength: 30, placeholder: "예: 배우자, 부모", showIf: { field: holderSelf, equals: 아니오 }, purpose: 계약자 확인 }
+      - { id: coOwned, item: "공동명의 여부", label: 공동명의인가요?, type: yesno, allowUnknown: true, purpose: 계약자 확인 }
+
+  - title: 주택 정보
+    fields:
+      - { id: region, label: "주택 소재지(시·군·구)", type: text, required: true, maxLength: 40, placeholder: "예: 서울 마포구", purpose: 소재지 위험 확인 }
+      - { id: addressDetail, label: 상세 주소, type: text, maxLength: 100, help: 비워 두셔도 됩니다., purpose: 건축물대장 확인 }
+      - { id: homeType, label: 주택 유형, type: radio, options: [아파트, "연립·다세대(빌라)", 단독주택, 오피스텔, 기타], required: true, purpose: 건물 위험 확인 }
+      - { id: area, label: 면적, type: number, unit: 평, required: true, min: 1, max: 10000, purpose: 보험가액 산정 }
+      - { id: floorsAbove, label: 건물 지상 최대 층수, type: number, unit: 층, min: 1, max: 200, purpose: 건물 규모 확인 }
+      - { id: floorsBelow, label: 건물 지하 최대 층수, type: number, unit: 층, min: 0, max: 20, purpose: 건물 규모 확인 }
+      - { id: structure, label: 건물 구조, type: radio, options: [철근콘크리트, "조적(벽돌)", 샌드위치패널, 목조, 잘 모르겠음], purpose: 건물 급수 판단 }
+
+  - title: 보험 가입 금액 참고
+    fields:
+      - { id: household, item: "가재도구 금액", label: 가재도구 대략 금액, type: number, unit: 만원, min: 0, max: 1000000, help: "가구·가전·의류 등 집 안 살림 전체의 대략적인 금액", purpose: 보험가액 산정 }
+      - { id: hasFire, item: "기존 화재보험 가입 여부", label: 현재 화재보험에 가입되어 있나요?, type: yesno, purpose: 기존 계약 확인 }
+      - { id: fireExpiry, label: 기존 화재보험 만기(연·월), type: month, showIf: { field: hasFire, equals: 예 }, purpose: 갱신 시점 확인 }
