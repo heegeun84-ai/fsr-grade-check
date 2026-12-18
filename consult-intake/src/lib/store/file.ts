@@ -23,6 +23,7 @@ export class FileStore implements Store {
   }
 
   private write(d: Data) {
+    fs.mkdirSync(path.dirname(this.file), { recursive: true });
     fs.writeFileSync(this.file, JSON.stringify(d, null, 2));
   }
 

@@ -1,9 +1,5 @@
-import { linkDefaultDays } from "@/lib/env";
-import { selectableModules } from "@/lib/service";
-import NewRequestForm from "./NewRequestForm";
-
-export const dynamic = "force-dynamic";
+import { redirect } from "next/navigation";
 
 export default function NewRequestPage() {
-  return <NewRequestForm modules={selectableModules()} defaultDays={linkDefaultDays()} />;
+  redirect("/admin?new=1");
 }

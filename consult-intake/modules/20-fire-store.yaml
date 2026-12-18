@@ -13,14 +13,14 @@ sections:
       - { id: bizType, label: 업종, type: text, required: true, maxLength: 50, placeholder: "예: 한식 음식점, 카페, 의류 소매", purpose: 업종별 위험 확인 }
       - { id: isRestaurant, item: "음식점 여부", label: 음식점(식품 조리·판매)인가요?, type: yesno, required: true, purpose: 음식점 추가 확인 }
       - { id: region, label: "매장 소재지(시·군·구)", type: text, required: true, maxLength: 40, placeholder: "예: 경기 수원시 영통구", purpose: 소재지 위험 확인 }
-      - { id: addressDetail, label: 상세 주소(도로명), type: text, maxLength: 100, help: 정확한 설계를 원하시면 적어 주세요. 비워 두셔도 됩니다., purpose: 건축물대장 확인 }
+      - { id: addressDetail, label: 상세 주소(도로명), type: text, maxLength: 100, help: 정확한 설계를 원하시면 적어 주세요. 비워 두셔도 돼요., purpose: 건축물대장 확인 }
       - { id: area, label: 매장 면적, type: number, unit: 평, required: true, min: 1, max: 100000, purpose: 보험가액 산정 }
       - { id: ownership, label: 소유·임차 구분, type: radio, options: [소유, 임차], required: true, purpose: 보험 목적물 결정 }
       - { id: ownerName, item: "사업주 성함", label: 사업주 성함(본인과 다른 경우), type: text, maxLength: 30, purpose: 계약자 확인 }
       - { id: ownerRelation, item: "사업주와의 관계", label: 사업주와의 관계, type: text, maxLength: 30, placeholder: "예: 배우자, 동업자", showIf: { field: ownerName }, purpose: 계약자 확인 }
 
   - title: 건물 정보
-    description: 모르시는 항목은 '잘 모르겠음'을 골라 주세요. 건축물대장은 제가 확인하겠습니다.
+    description: 모르시는 항목은 '잘 모르겠음'을 골라 주세요. 건축물대장은 제가 확인할게요.
     fields:
       - { id: structure, label: 건물 구조, type: radio, options: [철근콘크리트, "조적(벽돌)", 샌드위치패널, 철골, 목조, 잘 모르겠음], required: true, purpose: 건물 급수 판단 }
       - { id: floorsAbove, label: 건물 지상 층수, type: number, unit: 층, min: 1, max: 200, purpose: 건물 규모 확인 }
@@ -50,5 +50,5 @@ sections:
         label: 의무가입 대상(다중이용업소 등)으로 안내받으신 적이 있나요?
         type: radio
         options: [안내받았음, 해당 없음, 잘 모르겠음]
-        help: 잘 모르셔도 괜찮아요. 위생과·소방서 기준으로 제가 확인하겠습니다.
+        help: 잘 모르셔도 괜찮아요. 위생과·소방서 기준으로 제가 확인할게요.
         purpose: 의무보험 해당 여부 확인

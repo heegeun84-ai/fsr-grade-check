@@ -11,7 +11,7 @@ sections:
     description: 상담을 준비하는 데 필요한 기본 정보예요.
     fields:
       - { id: name, label: 성함, type: text, required: true, maxLength: 30, purpose: 상담 대상자 확인 }
-      - { id: birth, label: 생년월일, type: date, required: true, purpose: 보험 나이 산출 및 설계 }
+      - { id: birth, label: 생년월일, type: date, help: "숫자 8자리로 입력해 주세요 (예: 19850301)", required: true, purpose: 보험 나이 산출 및 설계 }
       - { id: gender, label: 성별, type: radio, options: [남성, 여성], required: true, purpose: 보험료 산출 및 설계 }
       - { id: phone, label: 휴대폰 번호, type: tel, required: true, placeholder: 010-0000-0000, purpose: 상담 일정 연락 }
       - { id: email, label: 이메일, type: email, required: true, placeholder: example@email.com, purpose: 상담 자료 전달 }
@@ -24,7 +24,7 @@ sections:
         type: text
         required: true
         placeholder: "예: 제조업 생산관리, 일반 사무직"
-        help: 회사 이름은 적지 않으셔도 됩니다.
+        help: 회사 이름은 적지 않으셔도 돼요.
         purpose: 직업 위험등급 확인
       - id: jobDetail
         label: 구체적인 업무 내용
@@ -43,7 +43,7 @@ sections:
 
   - title: 건강 관련 참고 정보
     description: 설계 참고용으로만 사용해요.
-    notice: 정식 건강 고지는 청약 단계에서 보험회사 공식 절차로 진행됩니다. 이 화면에서는 병력·수술·투약 이력을 받지 않습니다.
+    notice: 정식 건강 고지는 청약 단계에서 보험회사 공식 절차로 진행돼요. 이 화면에서는 병력·수술·투약 이력을 받지 않아요.
     fields:
       - { id: height, label: 키, type: number, unit: cm, min: 50, max: 250, sensitive: true, purpose: 설계 참고(체격 조건) }
       - { id: weight, label: 몸무게, type: number, unit: kg, min: 2, max: 300, sensitive: true, purpose: 설계 참고(체격 조건) }
@@ -57,7 +57,7 @@ sections:
         label: 가족 구성
         type: repeat
         maxItems: 8
-        help: 가족분은 관계와 출생연도만 적어 주세요(성함·연락처는 받지 않습니다).
+        help: 가족분은 관계와 출생연도만 받아요(성함·연락처는 받지 않아요). 없으면 그냥 다음으로 넘어가셔도 돼요.
         purpose: 가족 보장 설계 참고
         fields:
           - { id: relation, label: 관계, type: select, options: [배우자, 자녀, 부, 모, 형제·자매, 기타] }
@@ -66,7 +66,7 @@ sections:
         label: 현재 가입 중인 보험
         type: repeat
         maxItems: 10
-        help: 증권번호는 적지 않으셔도 됩니다. 월 보험료는 대략적인 금액이면 충분해요.
+        help: 증권번호는 받지 않아요. 월 보험료는 대략적인 금액이면 충분해요. 없거나 잘 모르시면 그냥 다음으로 넘어가셔도 돼요.
         purpose: 기존 보장 분석
         fields:
           - { id: company, label: 보험회사, type: text, maxLength: 30, placeholder: "예: OO생명" }

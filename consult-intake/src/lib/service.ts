@@ -50,6 +50,23 @@ export async function createRequest(input: CreateInput, actor: string) {
   return { id: rec.id, token, expiresAt: rec.expiresAt, modules: mods };
 }
 
+/** 미제출 요청의 링크를 새로 발급한다. 기존 링크는 즉시 무효가 된다(원문 토큰을 저장하지 않으므로 '재복사' 대신 재발급). */
+export async function reissueLink(id: string, validDays: number, actor: string) {
+  const rec = await getStore().getRequest(id);
+  if (!rec) throw new Error("요청을 찾을 수 없습니다.");
+  if (rec.status !== "pending") throw new Error("이미 제출된 요청은 링크를 다시 발급할 수 없습니다.");
+  const days = Math.min(30, Math.max(1, Math.floor(validDays || 7)));
+  const token = newToken();
+  const updated: RequestRecord = {
+    ...rec,
+    tokenHash: hashToken(token),
+    expiresAt: new Date(Date.now() + days * DAY).toISOString(),
+  };
+  await getStore().updateRequest(updated);
+  await log("reissue", rec.id, actor, `유효 ${days}일 (기존 링크 무효)`);
+  return { id: rec.id, token, expiresAt: updated.expiresAt, modules: resolveModules(rec.modules) };
+}
+
 // ── 고객: 링크 열기·제출 ─────────────────────────────────────────
 
 export type LinkState =

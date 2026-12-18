@@ -4,6 +4,7 @@ export const dynamic = "force-dynamic";
 
 const LABEL: Record<string, string> = {
   create: "링크 생성",
+  reissue: "링크 재발급",
   submit: "고객 제출",
   view: "열람",
   destroy: "수동 파기",
@@ -17,7 +18,9 @@ const d = (iso: string) => new Intl.DateTimeFormat("ko-KR", { dateStyle: "short"
 export default async function LogsPage() {
   const logs = await listLogs(300);
   return (
-    <main className="card" style={{ padding: 0, overflowX: "auto" }}>
+    <main>
+      <div className="page-head"><h1>접근·파기 기록</h1></div>
+      <div className="table-card" style={{ overflowX: "auto" }}>
       <table className="list">
         <thead>
           <tr><th>일시</th><th>구분</th><th>요청 ID</th><th>행위자</th><th>비고</th></tr>
@@ -35,6 +38,7 @@ export default async function LogsPage() {
           ))}
         </tbody>
       </table>
+      </div>
     </main>
   );
 }

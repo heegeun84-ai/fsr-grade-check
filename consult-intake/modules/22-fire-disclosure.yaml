@@ -7,9 +7,9 @@ order: 22
 description: 화재보험 알릴의무 문항 사전확인(참고용). 화재 모듈과 함께 선택
 consentItem: "화재 알릴의무 사전확인 답변(건물 유형, 화재사고 이력, 특수 물건, 소방·안전 설비, 주변·업종 위험, 사용승인 연도)"
 notice: >-
-  아래 질문은 설계를 위한 사전 확인(참고용)입니다. 정식 알릴의무(고지)는 청약 단계에서
-  보험회사 공식 절차로 다시 확인합니다. 실제 고지 내용이 사실과 다르면 보험금이 지급되지 않을 수 있으니,
-  모르시는 항목은 '잘 모르겠음'으로 남겨 주세요.
+  아래 질문은 설계를 위한 사전 확인(참고용)이에요. 정식 알릴의무(고지)는 청약 단계에서
+  보험회사 공식 절차로 다시 확인해요. 실제 고지 내용이 사실과 다르면 보험금이 지급되지 않을 수 있으니,
+  확실하지 않은 항목은 '잘 모르겠음'을 골라 주세요.
 sections:
   - title: 건물·사고 이력
     fields:
@@ -27,7 +27,7 @@ sections:
         options: [1천만원 미만, 1천만~5천만원 미만, 5천만~1억원, 1억~5억원 미만, 5억~10억원 미만, 10억원 이상]
         showIf: { field: q2, equals: 예 }
         purpose: 알릴의무 사전확인
-      - { id: q23, label: 건축물대장상 사용승인 연도(아시는 경우), type: number, min: 1900, max: 2100, placeholder: "예: 2005", help: 모르시면 비워 두세요. 제가 건축물대장으로 확인하겠습니다., purpose: 건물 노후도 확인 }
+      - { id: q23, label: 건축물대장상 사용승인 연도(아시는 경우), type: number, min: 1900, max: 2100, placeholder: "예: 2005", help: 모르시면 비워 두세요. 제가 건축물대장으로 확인할게요., purpose: 건물 노후도 확인 }
 
   - title: 보관 물건
     fields:
@@ -48,12 +48,15 @@ sections:
         showIf: { field: q13, equals: 예 }
         purpose: 알릴의무 사전확인
 
-  - title: 소방·안전 설비
+  - title: 스프링클러
     fields:
       - { id: q16, label: 스프링클러가 설치되어 있나요?, type: yesno, allowUnknown: true, required: true, purpose: 알릴의무 사전확인 }
       - { id: q16Years, label: 설치 시기, type: radio, options: [1년 이내, 1~5년 이내, 5~10년 이내, 10년 초과], showIf: { field: q16, equals: 예 }, purpose: 알릴의무 사전확인 }
       - { id: q17, label: 스프링클러를 정기적으로 점검하고 있나요?, type: yesno, allowUnknown: true, showIf: { field: q16, equals: 예 }, purpose: 알릴의무 사전확인 }
       - { id: q17Cycle, label: 점검 주기, type: radio, options: [1년 주기, 1~5년 주기, 5~10년 주기], showIf: { field: q17, equals: 예 }, purpose: 알릴의무 사전확인 }
+
+  - title: 경비·금연·소방서
+    fields:
       - { id: q18, label: 화재 경비 시스템이 있나요?, type: yesno, allowUnknown: true, required: true, purpose: 알릴의무 사전확인 }
       - id: q18Types
         label: 해당하는 설비

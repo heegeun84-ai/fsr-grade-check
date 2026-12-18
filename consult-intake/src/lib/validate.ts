@@ -45,10 +45,58 @@ function evalShowIf(cond: ShowIf | undefined, values: Record<string, unknown>): 
   return !isEmpty(v);
 }
 
-const TEL_RE = /^01[016789]-?\d{3,4}-?\d{4}$/;
+const TEL_RE = /^01[016789]\d{7,8}$/;
 const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const MONTH_RE = /^\d{4}-\d{2}$/;
+
+/** 사람에게 보여줄 날짜 입력 형식(YYYY.MM.DD) ↔ 저장 형식(YYYY-MM-DD) */
+export function digitsOnly(s: string): string {
+  return s.replace(/\D/g, "");
+}
+
+export function formatDateInput(raw: string): string {
+  const d = digitsOnly(raw).slice(0, 8);
+  if (d.length <= 4) return d;
+  if (d.length <= 6) return `${d.slice(0, 4)}.${d.slice(4)}`;
+  return `${d.slice(0, 4)}.${d.slice(4, 6)}.${d.slice(6)}`;
+}
+
+export function formatMonthInput(raw: string): string {
+  const d = digitsOnly(raw).slice(0, 6);
+  return d.length <= 4 ? d : `${d.slice(0, 4)}.${d.slice(4)}`;
+}
+
+export function formatTelInput(raw: string): string {
+  const d = digitsOnly(raw).slice(0, 11);
+  if (d.length <= 3) return d;
+  if (d.length <= 7) return `${d.slice(0, 3)}-${d.slice(3)}`;
+  if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+  return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
+}
+
+function emptyMessage(field: FieldDef): string {
+  switch (field.type) {
+    case "radio":
+    case "select":
+    case "yesno":
+      return "하나를 선택해 주세요.";
+    case "checkbox":
+      return "해당하는 항목을 하나 이상 선택해 주세요.";
+    case "repeat":
+      return "한 건 이상 추가해 주세요.";
+    case "tel":
+      return "휴대폰 번호를 입력해 주세요. (예: 01012345678)";
+    case "date":
+      return "8자리 숫자로 입력해 주세요. (예: 19850301)";
+    case "month":
+      return "6자리 숫자로 입력해 주세요. (예: 202705)";
+    case "number":
+      return "숫자로 입력해 주세요.";
+    default:
+      return "내용을 입력해 주세요.";
+  }
+}
 
 function validDate(s: string): boolean {
   if (!DATE_RE.test(s)) return false;
@@ -65,7 +113,7 @@ export function checkValue(field: FieldDef, raw: unknown): [AnswerValue | undefi
     const opts = choiceOptions(field);
     const clean = opts.filter((o) => arr.includes(o)); // 옵션 순서로 정렬, 허용값만
     if (arr.length !== clean.length) return [undefined, "선택지에 없는 값이 있습니다."];
-    if (clean.length === 0) return [undefined, req ? "하나 이상 선택해 주세요." : null];
+    if (clean.length === 0) return [undefined, req ? emptyMessage(field) : null];
     return [clean, null];
   }
 
@@ -84,32 +132,41 @@ export function checkValue(field: FieldDef, raw: unknown): [AnswerValue | undefi
       }
       if (Object.keys(out).length > 0) items.push(out);
     }
-    if (items.length === 0) return [undefined, req ? "한 개 이상 입력해 주세요." : null];
+    if (items.length === 0) return [undefined, req ? emptyMessage(field) : null];
     return [items, null];
   }
 
   const s = typeof raw === "string" ? raw.trim() : typeof raw === "number" ? String(raw) : "";
-  if (s === "") return [undefined, req ? "필수 입력 항목입니다." : null];
+  if (s === "") return [undefined, req ? emptyMessage(field) : null];
 
   const maxLen = field.maxLength ?? (field.type === "textarea" ? 1000 : 200);
   if (s.length > maxLen) return [undefined, `${maxLen}자 이내로 입력해 주세요.`];
 
   switch (field.type) {
-    case "tel":
-      if (!TEL_RE.test(s)) return [undefined, "휴대폰 번호 형식을 확인해 주세요. (예: 010-1234-5678)"];
-      return [s.replace(/-/g, "").replace(/^(\d{3})(\d{3,4})(\d{4})$/, "$1-$2-$3"), null];
+    case "tel": {
+      const d = digitsOnly(s);
+      if (!TEL_RE.test(d)) return [undefined, "휴대폰 번호 10~11자리를 확인해 주세요. (예: 01012345678)"];
+      return [formatTelInput(d), null];
+    }
     case "email":
-      if (!EMAIL_RE.test(s)) return [undefined, "이메일 형식을 확인해 주세요."];
+      if (!EMAIL_RE.test(s)) return [undefined, "이메일 주소를 확인해 주세요. (예: name@example.com)"];
       return [s, null];
-    case "date":
-      if (!validDate(s)) return [undefined, "날짜를 확인해 주세요."];
-      return [s, null];
-    case "month":
-      if (!MONTH_RE.test(s) || Number(s.slice(5)) < 1 || Number(s.slice(5)) > 12)
-        return [undefined, "연·월을 확인해 주세요."];
-      return [s, null];
+    case "date": {
+      const d = digitsOnly(s);
+      const iso = d.length === 8 ? `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6)}` : "";
+      if (!validDate(iso) || Number(d.slice(0, 4)) < 1900 || Number(d.slice(0, 4)) > 2100)
+        return [undefined, "날짜를 8자리 숫자로 확인해 주세요. (예: 19850301)"];
+      return [iso, null];
+    }
+    case "month": {
+      const d = digitsOnly(s);
+      const iso = d.length === 6 ? `${d.slice(0, 4)}-${d.slice(4)}` : "";
+      if (!MONTH_RE.test(iso) || Number(d.slice(4)) < 1 || Number(d.slice(4)) > 12)
+        return [undefined, "연·월을 6자리 숫자로 확인해 주세요. (예: 202705)"];
+      return [iso, null];
+    }
     case "number": {
-      const n = Number(s.replace(/,/g, ""));
+      const n = Number(s.replace(/[,\s]/g, ""));
       if (!Number.isFinite(n)) return [undefined, "숫자로 입력해 주세요."];
       if (field.min !== undefined && n < field.min) return [undefined, `${field.min} 이상으로 입력해 주세요.`];
       if (field.max !== undefined && n > field.max) return [undefined, `${field.max} 이하로 입력해 주세요.`];
@@ -118,7 +175,7 @@ export function checkValue(field: FieldDef, raw: unknown): [AnswerValue | undefi
     case "radio":
     case "select":
     case "yesno":
-      if (!choiceOptions(field).includes(s)) return [undefined, "선택지에서 골라 주세요."];
+      if (!choiceOptions(field).includes(s)) return [undefined, "보기 중에서 하나를 선택해 주세요."];
       return [s, null];
     default:
       return [s, null];

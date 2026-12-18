@@ -161,7 +161,7 @@ describe("요청 흐름(가상 데이터)", () => {
 
     const rec = (await getStore().getRequest(id))!;
     expect(rec.status).toBe("submitted");
-    expect(rec.consent?.version).toBe("2026-12-v1");
+    expect(rec.consent?.version).toBe("2026-12-v2");
     expect(rec.consent?.agreedAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
     expect(rec.consent?.sensitive).toBe(true);
     expect(svc.decryptAnswers(rec)["fetal.dueDate"]).toBe("2027-05-01");
@@ -204,6 +204,26 @@ describe("요청 흐름(가상 데이터)", () => {
     await svc.destroyRequest(id, "admin");
     const actions = (await getStore().listLogs()).map((l) => l.action);
     expect(actions.slice(0, 2)).toEqual(["destroy", "view"]);
+  });
+
+  it("링크 재발급: 기존 링크는 즉시 무효, 새 링크로 제출 가능, 제출된 건은 재발급 불가", async () => {
+    const { id, token } = await svc.createRequest({ alias: "A고객", modules: [], validDays: 7 }, "test");
+    const r = await svc.reissueLink(id, 3, "test");
+    expect(r.token).not.toBe(token);
+    expect(await svc.openLink(token)).toEqual({ state: "invalid" });
+    expect((await svc.openLink(r.token)).state).toBe("ok");
+    expect(await svc.submit({ token: r.token, consent: ALL, answers: commonAnswers })).toEqual({ ok: true });
+    await expect(svc.reissueLink(id, 7, "test")).rejects.toThrow(/제출된/);
+    expect((await getStore().listLogs()).map((l) => l.action)).toContain("reissue");
+  });
+
+  it("숫자만 입력한 생년월일·전화번호도 표준 형식으로 저장된다", () => {
+    const r = processAnswers(resolveModules([]), REQ_ONLY, { ...commonAnswers, "common.birth": "19850301", "common.phone": "010 1234 5678" });
+    expect(r.errors).toEqual({});
+    expect(r.values["common.birth"]).toBe("1985-03-01");
+    expect(r.values["common.phone"]).toBe("010-1234-5678");
+    const bad = processAnswers(resolveModules([]), REQ_ONLY, { ...commonAnswers, "common.birth": "19851301" });
+    expect(bad.errors["common.birth"]).toMatch(/8자리/);
   });
 
   it("알림 메일 본문에는 관리자 링크 외 정보가 없다", () => {

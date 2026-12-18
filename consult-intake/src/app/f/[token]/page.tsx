@@ -11,11 +11,11 @@ function Notice({ title, body }: { title: string; body: string }) {
   const p = planner();
   return (
     <main className="wrap">
-      <div className="card center" style={{ marginTop: 40 }}>
-        <div className="planner">{p.display}</div>
-        <h1 className="h1">{title}</h1>
-        <p className="muted">{body}</p>
-        {p.phone && <p className="muted small">문의: {p.phone}</p>}
+      <div className="topbar"><span className="planner">{p.display}</span></div>
+      <div className="card center" style={{ marginTop: 24, padding: "32px 22px" }}>
+        <h1 className="title">{title}</h1>
+        <p className="sub" style={{ marginTop: 8 }}>{body}</p>
+        {p.phone && <p className="hint">문의: {p.phone}</p>}
       </div>
     </main>
   );

@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ConsentBlock } from "@/lib/consent";
 import { formatValue } from "@/lib/format";
 import type { AnswerValue, ConsentChoice, FieldDef, ModuleDef, SectionDef } from "@/lib/schema-types";
-import { answerKey, choiceOptions, processAnswers, visibleFields } from "@/lib/validate";
+import { answerKey, processAnswers, visibleFields } from "@/lib/validate";
+import { Field } from "./fields";
+import { CheckIcon, DoneIcon, LockIcon } from "./icons";
 
 interface Props {
   token: string;
@@ -15,14 +17,11 @@ interface Props {
   expiresAt: string;
 }
 
-type Step =
-  | { key: "intro" }
-  | { key: "consent" }
-  | { key: string; m: ModuleDef; s: SectionDef; first: boolean; fields: FieldDef[] }
-  | { key: "review" };
-
+type SectionStep = { key: string; m: ModuleDef; s: SectionDef; first: boolean; fields: FieldDef[]; moduleNo: number };
+type Step = { key: "intro" } | { key: "consent" } | SectionStep | { key: "review" };
 type Raw = Record<string, unknown>;
 
+const isSection = (s: Step): s is SectionStep => "fields" in s;
 const fmtDate = (iso: string) =>
   new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short", timeZone: "Asia/Seoul" }).format(new Date(iso));
 
@@ -35,17 +34,22 @@ export default function FormWizard({ token, modules, consentDoc, planner, retent
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [serverMsg, setServerMsg] = useState("");
+  const [draftOpen, setDraftOpen] = useState<Record<string, boolean>>({});
+  const [draftWarn, setDraftWarn] = useState(false);
 
-  const hasKind = (k: keyof ConsentChoice) => consentDoc.blocks.some((b) => b.kind === k);
+  const has = (k: keyof ConsentChoice) => consentDoc.blocks.some((b) => b.kind === k);
 
+  // 단계 목록: 동의·입력값에 따라 조건부 섹션이 추가/제외된다.
   const steps: Step[] = useMemo(() => {
     const out: Step[] = [{ key: "intro" }, { key: "consent" }];
+    let moduleNo = 0;
     for (const m of modules) {
       let first = true;
       m.sections.forEach((s, i) => {
         const fields = visibleFields(m, s, consent, answers);
         if (fields.length === 0) return;
-        out.push({ key: `${m.id}:${i}`, m, s, first, fields });
+        if (first) moduleNo++;
+        out.push({ key: `${m.id}:${i}`, m, s, first, fields, moduleNo });
         first = false;
       });
     }
@@ -53,52 +57,76 @@ export default function FormWizard({ token, modules, consentDoc, planner, retent
     return out;
   }, [modules, consent, answers]);
 
+  const sectionSteps = steps.filter(isSection);
+  const moduleCount = sectionSteps.reduce((n, s) => Math.max(n, s.moduleNo), 0);
   const idx = Math.max(0, steps.findIndex((s) => s.key === stepKey));
   const step = steps[idx];
   const result = useMemo(() => processAnswers(modules, consent, answers), [modules, consent, answers]);
 
+  // 입력 도중 창을 닫으려 하면 확인(입력값은 브라우저에 저장하지 않으므로 닫으면 사라짐)
   const dirty = Object.keys(answers).length > 0 && !done;
   useEffect(() => {
     if (!dirty) return;
-    const h = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
+    const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
   }, [dirty]);
 
+  const onDraft = useCallback((key: string, open: boolean) => {
+    setDraftOpen((d) => (d[key] === open ? d : { ...d, [key]: open }));
+    if (!open) setDraftWarn(false);
+  }, []);
+
   const go = (key: string) => {
     setStepKey(key);
     setShowErrors(false);
+    setDraftWarn(false);
     window.scrollTo({ top: 0 });
   };
 
-  const sectionErrors = (st: Step): string[] =>
-    "fields" in st ? st.fields.map((f) => answerKey(st.m.id, f.id)).filter((k) => result.errors[k]) : [];
+  const errorKeys = (st: Step) => (isSection(st) ? st.fields.map((f) => answerKey(st.m.id, f.id)).filter((k) => result.errors[k]) : []);
 
   const next = () => {
     if (step.key === "consent" && !consent.required) {
       setShowErrors(true);
       return;
     }
-    if (sectionErrors(step).length) {
-      setShowErrors(true);
-      setTimeout(() => document.querySelector(".err")?.scrollIntoView({ block: "center", behavior: "smooth" }), 0);
+    if (isSection(step) && step.fields.some((f) => draftOpen[answerKey(step.m.id, f.id)])) {
+      setDraftWarn(true);
+      document.querySelector("[data-editor]")?.scrollIntoView({ block: "center", behavior: "smooth" });
       return;
     }
-    if (returnToReview && "fields" in step) {
+    const bad = errorKeys(step);
+    if (bad.length) {
+      setShowErrors(true);
+      // 입력값은 그대로 두고 첫 오류 필드로 이동
+      setTimeout(() => {
+        const el = document.querySelector(`[data-field="${bad[0]}"]`);
+        el?.scrollIntoView({ block: "center", behavior: "smooth" });
+        (el?.querySelector("input:not([type=radio]):not([type=checkbox]), select, textarea") as HTMLElement | null)?.focus({ preventScroll: true });
+      }, 0);
+      return;
+    }
+    if (returnToReview && isSection(step)) {
       setReturnToReview(false);
       go("review");
       return;
     }
     go(steps[Math.min(idx + 1, steps.length - 1)].key);
   };
-  const prev = () => go(steps[Math.max(0, idx - 1)].key);
+  const prev = () => {
+    if (returnToReview && isSection(step)) {
+      setReturnToReview(false);
+      go("review");
+      return;
+    }
+    go(steps[Math.max(0, idx - 1)].key);
+  };
 
   const set = (key: string, v: unknown) => setAnswers((a) => ({ ...a, [key]: v }));
 
   const submit = async () => {
-    const firstBad = steps.find((s) => sectionErrors(s).length > 0);
+    const firstBad = steps.find((s) => errorKeys(s).length > 0);
     if (firstBad) {
       go(firstBad.key);
       setShowErrors(true);
@@ -117,276 +145,248 @@ export default function FormWizard({ token, modules, consentDoc, planner, retent
         setDone(true);
         setAnswers({});
         window.scrollTo({ top: 0 });
-      } else if (data.code === "submitted") setServerMsg("이미 제출된 링크입니다. 담당 설계사에게 새 링크를 요청해 주세요.");
-      else if (data.code === "expired") setServerMsg("링크 사용 기간이 지났습니다. 담당 설계사에게 새 링크를 요청해 주세요.");
-      else if (data.code === "validation") setServerMsg("입력 내용을 다시 확인해 주세요.");
-      else if (data.code === "rate") setServerMsg("요청이 많아 잠시 제한되었습니다. 잠시 후 다시 시도해 주세요.");
-      else setServerMsg("제출 중 문제가 생겼어요. 잠시 후 다시 시도해 주세요.");
+        return;
+      }
+      setServerMsg(
+        data.code === "submitted"
+          ? "이미 제출된 링크예요. 담당 설계사에게 새 링크를 요청해 주세요."
+          : data.code === "expired"
+            ? "링크 사용 기간이 지났어요. 담당 설계사에게 새 링크를 요청해 주세요."
+            : data.code === "validation"
+              ? "입력 내용을 다시 확인해 주세요."
+              : data.code === "rate"
+                ? "요청이 많아 잠시 제한되었어요. 잠시 후 다시 시도해 주세요."
+                : "제출 중 문제가 생겼어요. 입력하신 내용은 그대로 있으니 잠시 후 다시 눌러 주세요.",
+      );
     } catch {
-      setServerMsg("네트워크 연결을 확인한 뒤 다시 시도해 주세요.");
+      setServerMsg("인터넷 연결을 확인한 뒤 다시 눌러 주세요. 입력하신 내용은 그대로 있어요.");
     } finally {
       setSubmitting(false);
     }
   };
 
+  // 섹션 안에서 조건부 하위 질문을 부모 질문 바로 아래에 붙인다.
+  const renderFields = (st: SectionStep) => {
+    const ids = new Set(st.fields.map((f) => f.id));
+    const children: Record<string, FieldDef[]> = {};
+    const top: FieldDef[] = [];
+    for (const f of st.fields) {
+      if (f.showIf && ids.has(f.showIf.field)) (children[f.showIf.field] ??= []).push(f);
+      else top.push(f);
+    }
+    const render = (f: FieldDef): React.ReactNode => {
+      const k = answerKey(st.m.id, f.id);
+      const kids = children[f.id];
+      return (
+        <Field
+          key={k}
+          id={k}
+          field={f}
+          value={answers[k]}
+          onChange={(v) => set(k, v)}
+          error={showErrors ? result.errors[k] : undefined}
+          onDraft={f.type === "repeat" ? (open) => onDraft(k, open) : undefined}
+        >
+          {kids?.length ? kids.map(render) : null}
+        </Field>
+      );
+    };
+    return top.map(render);
+  };
+
+  const top = (
+    <div className="topbar">
+      <span className="planner">{planner.display}</span>
+      <span className="secure"><LockIcon /> 암호화되어 안전하게 전달돼요</span>
+    </div>
+  );
+
   if (done)
     return (
       <main className="wrap">
-        <div className="card center" style={{ marginTop: 40 }}>
-          <div className="planner">{planner.display}</div>
-          <h1 className="h1">제출이 완료되었어요</h1>
-          <p>바쁘신 중에 시간 내 주셔서 감사합니다.<br />보내주신 내용을 꼼꼼히 확인하고 상담 때 찾아뵙겠습니다.</p>
-          <p className="muted small">입력하신 정보는 제출일로부터 {retentionDays}일 후 자동으로 파기됩니다. 이 창은 닫으셔도 됩니다.</p>
+        {top}
+        <div className="card center" style={{ marginTop: 24, padding: "32px 22px" }}>
+          <div className="done-icon"><DoneIcon /></div>
+          <h1 className="title">제출이 완료되었습니다</h1>
+          <p style={{ margin: "10px 0 0" }}>
+            {planner.display}에게 안전하게 전달되었어요.
+            <br />
+            상담 때 이 내용을 바탕으로 안내드릴게요.
+          </p>
+          <div className="info" style={{ textAlign: "left", marginTop: 20 }}>
+            · 이 창은 닫으셔도 돼요.
+            <br />· 입력하신 정보는 제출일로부터 {retentionDays}일 후 자동 파기되며, 요청하시면 바로 파기해 드려요.
+            {planner.phone && <><br />· 문의: {planner.phone}</>}
+          </div>
         </div>
       </main>
     );
 
-  const sectionSteps = steps.filter((s) => "fields" in s);
-  const pos = "fields" in step ? sectionSteps.indexOf(step) + 1 : 0;
-  const pct = step.key === "intro" ? 0 : step.key === "consent" ? 8 : step.key === "review" ? 100 : 10 + Math.round((pos / (sectionSteps.length + 1)) * 85);
+  const pct = step.key === "intro" ? 0 : step.key === "consent" ? 6 : step.key === "review" ? 100 : 8 + Math.round(((sectionSteps.indexOf(step as SectionStep) + 1) / (sectionSteps.length + 1)) * 88);
+  const progressLabel = isSection(step)
+    ? `${step.moduleNo} / ${moduleCount} · ${step.m.title}`
+    : step.key === "consent"
+      ? "개인정보 동의"
+      : step.key === "review"
+        ? "마지막 단계 · 입력 내용 확인"
+        : "";
+
+  const agreeAllOn = consent.required && (!has("optional") || consent.optional);
 
   return (
     <main className="wrap">
-      <div className="planner">{planner.display}</div>
-      <div className="progress" aria-hidden><div style={{ width: `${pct}%` }} /></div>
+      {top}
+      {step.key !== "intro" && (
+        <div className="progress-wrap">
+          <div className="progress-label">{progressLabel}</div>
+          <div className="progress" aria-hidden><div style={{ width: `${pct}%` }} /></div>
+        </div>
+      )}
 
       {step.key === "intro" && (
         <div className="card">
-          <h1 className="h1">상담 준비를 위한 정보 입력</h1>
-          <p>
-            안녕하세요. <b>{planner.display}</b>입니다.
-            <br />더 정확하고 알찬 상담을 준비하기 위해 몇 가지 정보를 여쭙고자 합니다.
+          <h1 className="title">상담 준비를 위한<br />정보 입력을 부탁드려요</h1>
+          <p className="sub" style={{ marginTop: 8 }}>
+            안녕하세요, {planner.display}입니다. 더 정확한 상담을 준비하기 위해 몇 가지를 여쭤볼게요.
           </p>
-          <ul className="info-list">
-            <li><b>누가 받나요?</b> {planner.display} 본인만 확인합니다.</li>
-            <li><b>왜 받나요?</b> 상담 준비와 보장 설계에만 사용합니다.</li>
-            <li><b>무엇을 받나요?</b> {modules.map((m) => m.title).join(", ")}</li>
-            <li><b>언제까지 보관하나요?</b> 제출일로부터 {retentionDays}일 후 자동 파기됩니다.</li>
-            <li><b>거부할 수 있나요?</b> 네, 언제든 거부하실 수 있으며 전화 상담도 가능합니다.</li>
-          </ul>
-          <div className="notice">주민등록번호, 계좌·카드번호, 증권번호, 병력은 받지 않습니다. 소요 시간은 3~5분 정도예요.</div>
-          <p className="muted small">
-            이 링크는 {fmtDate(expiresAt)}까지, 한 번만 제출할 수 있어요.
-            {planner.phone && <> 문의: {planner.phone}</>}
-          </p>
+          <ol className="steps3">
+            <li><span className="n">1</span>개인정보 동의 확인</li>
+            <li><span className="n">2</span>상담에 필요한 정보 입력 <span className="muted small">(약 3~5분)</span></li>
+            <li><span className="n">3</span>입력 내용 확인 후 제출</li>
+          </ol>
+          <dl className="facts">
+            <div><dt>받는 사람</dt><dd>{planner.display} 본인만 확인해요</dd></div>
+            <div><dt>입력 내용</dt><dd>{modules.map((m) => m.title).join(", ")}</dd></div>
+            <div><dt>보관 기간</dt><dd>제출일로부터 {retentionDays}일 후 자동 파기, 요청하시면 바로 파기해 드려요</dd></div>
+            <div><dt>사용 기한</dt><dd>{fmtDate(expiresAt)}까지, 한 번만 제출할 수 있어요</dd></div>
+          </dl>
+          <div className="info">주민등록번호, 계좌·카드번호, 증권번호, 병력은 받지 않아요. 원하지 않으시면 입력하지 않으셔도 되고, 전화로 상담하셔도 괜찮아요.</div>
+          {planner.phone && <p className="hint">문의: {planner.phone}</p>}
         </div>
       )}
 
       {step.key === "consent" && (
         <div className="card">
-          <h1 className="h1">개인정보 수집·이용 동의</h1>
-          <p className="muted small">동의 문구 버전 {consentDoc.version}</p>
-          {consentDoc.blocks.length > 1 && (
-            <label className="agree">
-              <input
-                type="checkbox"
-                checked={consentDoc.blocks.every((b) => consent[b.kind])}
-                onChange={(e) => setConsent({ required: e.target.checked, optional: hasKind("optional") && e.target.checked, sensitive: hasKind("sensitive") && e.target.checked })}
-              />
-              아래 내용에 모두 동의합니다
+          <h1 className="title">개인정보 수집·이용에<br />동의해 주세요</h1>
+          <p className="sub">필수 항목만 동의하셔도 진행할 수 있어요.</p>
+
+          {has("optional") && (
+            <label className={`agree-all ${agreeAllOn ? "on" : ""}`}>
+              <input type="checkbox" checked={agreeAllOn} onChange={(e) => setConsent((c) => ({ ...c, required: e.target.checked, optional: e.target.checked }))} />
+              <span className={`cbox ${agreeAllOn ? "on" : ""}`}>{agreeAllOn && <CheckIcon size={15} />}</span>
+              필수·선택 항목에 모두 동의해요
             </label>
           )}
-          {consentDoc.blocks.map((b) => (
-            <div className="consent-block" key={b.kind}>
-              <h3>{b.title}</h3>
-              <table className="consent-table">
-                <tbody>
-                  <tr><th>목적</th><td>{b.purpose}</td></tr>
-                  <tr><th>항목</th><td>{b.items.join(", ")}</td></tr>
-                  <tr><th>보유기간</th><td>{b.retention}</td></tr>
-                  <tr><th>거부 권리</th><td>{b.refusal}</td></tr>
-                </tbody>
-              </table>
-              {b.note && <p className="muted small">{b.note}</p>}
-              <label className="agree">
-                <input type="checkbox" checked={consent[b.kind]} onChange={(e) => setConsent((c) => ({ ...c, [b.kind]: e.target.checked }))} />
-                {b.kind === "required" ? "동의합니다 (필수)" : "동의합니다 (선택)"}
-              </label>
-            </div>
-          ))}
-          <ul className="info-list muted small">
+          {has("sensitive") && <p className="hint" style={{ margin: "0 2px" }}>건강 관련 참고 정보는 아래에서 따로 선택해 주세요.</p>}
+
+          {consentDoc.blocks.map((b) => {
+            const on = consent[b.kind];
+            const items = b.items.length > 4 ? `${b.items.slice(0, 4).join(", ")} 등 ${b.items.length}개` : b.items.join(", ");
+            return (
+              <section key={b.kind} className={`c-block ${b.kind === "sensitive" ? "sensitive" : ""}`}>
+                <div className="c-head">
+                  <span className={`tag ${b.kind === "required" ? "tag-req" : b.kind === "sensitive" ? "tag-sens" : "tag-opt"}`}>
+                    {b.kind === "required" ? "필수" : b.kind === "sensitive" ? "선택 · 민감정보" : "선택"}
+                  </span>
+                  <h3>{b.title.replace(/^\[.*?\]\s*/, "")}</h3>
+                </div>
+                <dl className="c-sum">
+                  <div><dt>목적</dt><dd>{b.purpose}</dd></div>
+                  <div><dt>항목</dt><dd>{items}</dd></div>
+                  <div><dt>보관</dt><dd>{b.retention}</dd></div>
+                </dl>
+                <details className="more">
+                  <summary>자세히 보기</summary>
+                  <div className="full">
+                    <div><b>수집 항목 전체</b><br />{b.items.join(", ")}</div>
+                    <div><b>동의를 거부할 권리</b><br />{b.refusal}</div>
+                    {b.note && <div>{b.note}</div>}
+                  </div>
+                </details>
+                <label className={`c-check ${on ? "on" : ""}`}>
+                  <input type="checkbox" checked={on} onChange={(e) => setConsent((c) => ({ ...c, [b.kind]: e.target.checked }))} />
+                  <span className={`cbox ${on ? "on" : ""}`}>{on && <CheckIcon size={15} />}</span>
+                  {b.kind === "required" ? "동의해요 (필수)" : "동의해요 (선택)"}
+                </label>
+                {b.kind === "required" && showErrors && !on && (
+                  <div className="err" role="alert">필수 항목에 동의하셔야 다음으로 진행할 수 있어요.</div>
+                )}
+              </section>
+            );
+          })}
+          <ul className="common-notes">
             {consentDoc.common.map((c) => <li key={c}>{c}</li>)}
           </ul>
-          {showErrors && !consent.required && <p className="err">필수 항목에 동의하셔야 다음으로 진행할 수 있어요.</p>}
+          <p className="hint">동의 문구 버전 {consentDoc.version}</p>
         </div>
       )}
 
-      {"fields" in step && (
+      {isSection(step) && (
         <div className="card">
-          <p className="step-label">{step.m.title} · {pos}/{sectionSteps.length}</p>
-          <h1 className="h1">{step.s.title}</h1>
-          {step.s.description && <p className="muted">{step.s.description}</p>}
+          <h1 className="title">{step.s.title}</h1>
+          {step.s.description && <p className="sub">{step.s.description}</p>}
           {step.first && step.m.notice && <div className="notice">{step.m.notice}</div>}
           {step.s.notice && <div className="notice">{step.s.notice}</div>}
-          {step.first && step.m.sensitiveHint && !consent.sensitive && <div className="notice">{step.m.sensitiveHint}</div>}
-          {step.fields.map((f) => {
-            const k = answerKey(step.m.id, f.id);
-            return <Field key={k} id={k} field={f} value={answers[k]} onChange={(v) => set(k, v)} error={showErrors ? result.errors[k] : undefined} />;
-          })}
+          {step.first && step.m.sensitiveHint && !consent.sensitive && <div className="info">{step.m.sensitiveHint}</div>}
+          {renderFields(step)}
+          {draftWarn && (
+            <div className="err" role="alert" style={{ marginTop: 16 }}>
+              입력 중인 항목이 있어요. [추가] 또는 [취소]를 먼저 눌러 주세요.
+            </div>
+          )}
         </div>
       )}
 
       {step.key === "review" && (
-        <div className="card review">
-          <h1 className="h1">입력 내용 확인</h1>
-          <p className="muted">제출 전에 한 번 더 확인해 주세요. 제출 후에는 수정할 수 없어요.</p>
-          {sectionSteps.map((st) =>
-            "fields" in st ? (
-              <div key={st.key} style={{ borderTop: "1px solid var(--line)", marginTop: 14, paddingTop: 10 }}>
-                <div className="review-sec">
+        <div>
+          <div className="card" style={{ marginBottom: 12 }}>
+            <h1 className="title">입력하신 내용을<br />확인해 주세요</h1>
+            <p className="sub">제출한 뒤에는 고칠 수 없어요. 고칠 부분이 있으면 [수정]을 눌러 주세요.</p>
+          </div>
+          {sectionSteps.map((st) => (
+            <section className="rv-card" key={st.key}>
+              <div className="rv-head">
+                <div>
+                  {st.m.title !== st.s.title && <div className="mod">{st.m.title}</div>}
                   <b>{st.s.title}</b>
-                  <button className="btn-link" onClick={() => { setReturnToReview(true); go(st.key); }}>수정</button>
                 </div>
-                <dl>
-                  {st.fields.map((f) => {
-                    const v = result.values[answerKey(st.m.id, f.id)] as AnswerValue | undefined;
-                    return (
-                      <div key={f.id}>
-                        <dt>{f.label}</dt>
-                        <dd>{v === undefined ? <span className="muted">입력 안 함</span> : formatValue(f, v)}</dd>
-                      </div>
-                    );
-                  })}
-                </dl>
+                <button type="button" className="btn btn-secondary btn-xs" onClick={() => { setReturnToReview(true); go(st.key); }}>수정</button>
               </div>
-            ) : null,
-          )}
-          {serverMsg && <p className="err">{serverMsg}</p>}
+              <dl style={{ margin: 0 }}>
+                {st.fields.map((f) => {
+                  const v = result.values[answerKey(st.m.id, f.id)] as AnswerValue | undefined;
+                  return (
+                    <div className="rv-row" key={f.id}>
+                      <dt>{f.label}</dt>
+                      {v === undefined ? <dd className="none">입력 안 함</dd> : <dd>{formatValue(f, v)}</dd>}
+                    </div>
+                  );
+                })}
+              </dl>
+            </section>
+          ))}
+          {serverMsg && <div className="err" role="alert" style={{ fontSize: 16 }}>{serverMsg}</div>}
         </div>
       )}
 
-      <div className="nav-bar">
+      <div className="cta-bar">
         <div className={`inner ${idx === 0 ? "single" : ""}`}>
-          {idx > 0 && <button className="btn btn-ghost" onClick={prev} disabled={submitting}>이전</button>}
+          {idx > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={prev} disabled={submitting}>
+              {returnToReview && isSection(step) ? "확인 화면으로" : "이전"}
+            </button>
+          )}
           {step.key === "review" ? (
-            <button className="btn btn-primary" onClick={submit} disabled={submitting}>{submitting ? "제출 중…" : "제출하기"}</button>
+            <button type="button" className="btn btn-primary" onClick={submit} disabled={submitting}>
+              {submitting ? "제출 중…" : "입력 내용 제출하기"}
+            </button>
           ) : (
-            <button className="btn btn-primary" onClick={next}>{step.key === "intro" ? "시작하기" : returnToReview && "fields" in step ? "확인 화면으로" : "다음"}</button>
+            <button type="button" className="btn btn-primary" onClick={next}>
+              {step.key === "intro" ? "시작하기" : returnToReview && isSection(step) ? "수정 완료" : "다음"}
+            </button>
           )}
         </div>
       </div>
     </main>
-  );
-}
-
-function Field({ id, field: f, value, onChange, error }: { id: string; field: FieldDef; value: unknown; onChange: (v: unknown) => void; error?: string }) {
-  const label = (
-    <>
-      {f.label}
-      {f.required && !f.sensitive ? <span className="req">*</span> : <span className="opt">(선택)</span>}
-    </>
-  );
-  const str = typeof value === "string" ? value : "";
-  let input: React.ReactNode;
-
-  switch (f.type) {
-    case "textarea":
-      input = <textarea id={id} value={str} maxLength={f.maxLength ?? 1000} placeholder={f.placeholder} onChange={(e) => onChange(e.target.value)} />;
-      break;
-    case "radio":
-    case "yesno": {
-      const opts = choiceOptions(f);
-      input = (
-        <div className={`choices ${opts.length <= 3 ? "inline" : ""}`} role="radiogroup">
-          {opts.map((o) => (
-            <label key={o} className={`choice ${str === o ? "on" : ""}`}>
-              <input type="radio" name={id} checked={str === o} onChange={() => onChange(o)} />
-              {o}
-            </label>
-          ))}
-        </div>
-      );
-      break;
-    }
-    case "checkbox": {
-      const arr = Array.isArray(value) ? (value as string[]) : [];
-      input = (
-        <div className="choices">
-          {choiceOptions(f).map((o) => (
-            <label key={o} className={`choice ${arr.includes(o) ? "on" : ""}`}>
-              <input type="checkbox" checked={arr.includes(o)} onChange={(e) => onChange(e.target.checked ? [...arr, o] : arr.filter((x) => x !== o))} />
-              {o}
-            </label>
-          ))}
-        </div>
-      );
-      break;
-    }
-    case "select":
-      input = (
-        <select id={id} value={str} onChange={(e) => onChange(e.target.value)}>
-          <option value="">선택해 주세요</option>
-          {choiceOptions(f).map((o) => <option key={o} value={o}>{o}</option>)}
-        </select>
-      );
-      break;
-    case "repeat":
-      input = <Repeat field={f} value={Array.isArray(value) ? (value as Record<string, string>[]) : []} onChange={onChange} />;
-      break;
-    default: {
-      const type = f.type === "tel" ? "tel" : f.type === "email" ? "email" : f.type === "date" ? "date" : f.type === "month" ? "month" : "text";
-      const inputMode = f.type === "number" ? "decimal" : f.type === "tel" ? "tel" : f.type === "email" ? "email" : undefined;
-      const el = (
-        <input
-          id={id}
-          type={type}
-          inputMode={inputMode}
-          value={str}
-          placeholder={f.placeholder ?? (f.type === "month" ? "YYYY-MM" : undefined)}
-          maxLength={f.maxLength ?? 200}
-          autoComplete={f.type === "tel" ? "tel" : f.type === "email" ? "email" : f.id === "name" ? "name" : "off"}
-          onChange={(e) => onChange(e.target.value)}
-        />
-      );
-      input = f.unit ? <div className="with-unit">{el}<span>{f.unit}</span></div> : el;
-    }
-  }
-
-  const isGroup = f.type === "radio" || f.type === "yesno" || f.type === "checkbox" || f.type === "repeat";
-  return (
-    <div className="field">
-      {isGroup ? <div className="label">{label}</div> : <label htmlFor={id}>{label}</label>}
-      {input}
-      {f.help && <div className="help">{f.help}</div>}
-      {error && <div className="err">{error}</div>}
-    </div>
-  );
-}
-
-function Repeat({ field, value, onChange }: { field: FieldDef; value: Record<string, string>[]; onChange: (v: unknown) => void }) {
-  const subs = field.fields ?? [];
-  const max = field.maxItems ?? 10;
-  const update = (i: number, k: string, v: string) => onChange(value.map((it, j) => (j === i ? { ...it, [k]: v } : it)));
-  return (
-    <div>
-      {value.map((it, i) => (
-        <div className="repeat-item" key={i}>
-          <div className={`repeat-row ${subs.length >= 3 ? "three" : ""}`}>
-            {subs.map((s) =>
-              s.type === "select" ? (
-                <select key={s.id} aria-label={s.label} value={it[s.id] ?? ""} onChange={(e) => update(i, s.id, e.target.value)}>
-                  <option value="">{s.label}</option>
-                  {(s.options ?? []).map((o) => <option key={o} value={o}>{o}</option>)}
-                </select>
-              ) : (
-                <input
-                  key={s.id}
-                  aria-label={s.label}
-                  type="text"
-                  inputMode={s.type === "number" ? "decimal" : undefined}
-                  placeholder={s.placeholder ? `${s.label} (${s.placeholder})` : s.label}
-                  value={it[s.id] ?? ""}
-                  onChange={(e) => update(i, s.id, e.target.value)}
-                />
-              ),
-            )}
-          </div>
-          <button type="button" className="btn-link" onClick={() => onChange(value.filter((_, j) => j !== i))}>삭제</button>
-        </div>
-      ))}
-      {value.length < max && (
-        <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange([...value, {}])}>+ 추가</button>
-      )}
-    </div>
   );
 }

@@ -8,12 +8,14 @@ export function formatValue(field: Pick<FieldDef, "type" | "unit" | "fields">, v
       .map((item) =>
         (field.fields ?? [])
           .filter((s) => item[s.id])
-          .map((s) => (s.unit ? `${item[s.id]}${s.unit}` : s.label.includes("만원") ? `${item[s.id]}만원` : item[s.id]))
+          .map((s) => (s.unit ? `${item[s.id]}${s.unit}` : s.label.includes("만원") ? `월 ${item[s.id]}만원` : s.label.includes("연도") ? `${item[s.id]}년생` : item[s.id]))
           .join(" · "),
       )
       .join("\n");
   }
   if (Array.isArray(v)) return (v as string[]).join(", ");
+  if (field.type === "date" && /^\d{4}-\d{2}-\d{2}$/.test(String(v))) return String(v).replaceAll("-", ".");
+  if (field.type === "month" && /^\d{4}-\d{2}$/.test(String(v))) return String(v).replace("-", ".");
   if (field.type === "number" && field.unit) return `${Number(v).toLocaleString("ko-KR")}${field.unit}`;
   return String(v);
 }

@@ -17,7 +17,7 @@ sections:
   - title: 주택 정보
     fields:
       - { id: region, label: "주택 소재지(시·군·구)", type: text, required: true, maxLength: 40, placeholder: "예: 서울 마포구", purpose: 소재지 위험 확인 }
-      - { id: addressDetail, label: 상세 주소, type: text, maxLength: 100, help: 비워 두셔도 됩니다., purpose: 건축물대장 확인 }
+      - { id: addressDetail, label: 상세 주소, type: text, maxLength: 100, help: 비워 두셔도 돼요., purpose: 건축물대장 확인 }
       - { id: homeType, label: 주택 유형, type: radio, options: [아파트, "연립·다세대(빌라)", 단독주택, 오피스텔, 기타], required: true, purpose: 건물 위험 확인 }
       - { id: area, label: 면적, type: number, unit: 평, required: true, min: 1, max: 10000, purpose: 보험가액 산정 }
       - { id: floorsAbove, label: 건물 지상 최대 층수, type: number, unit: 층, min: 1, max: 200, purpose: 건물 규모 확인 }

@@ -31,6 +31,7 @@ export interface RequestRecord {
 
 export type LogAction =
   | "create"
+  | "reissue"
   | "submit"
   | "view"
   | "destroy"
