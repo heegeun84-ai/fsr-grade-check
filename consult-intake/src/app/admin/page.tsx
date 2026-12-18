@@ -4,6 +4,7 @@ import { linkDefaultDays } from "@/lib/env";
 import { formatValue } from "@/lib/format";
 import { listRequests, purgeExpired, selectableModules, viewRequest } from "@/lib/service";
 import AdminConsole, { type Row } from "./AdminConsole";
+import AiSummaryCard from "./AiSummaryCard";
 import DestroyConfirm from "./DestroyConfirm";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,7 @@ async function Drawer({ id, actor }: { id: string; actor: string }) {
         <div className="drawer-body"><p className="muted">이미 파기되었거나 아직 제출되지 않은 요청입니다.</p></div>
       </>
     );
-  const { record: r, view } = res;
+  const { record: r, view, prep, deid } = res;
   const c = r.consent;
   return (
     <>
@@ -35,6 +36,29 @@ async function Drawer({ id, actor }: { id: string; actor: string }) {
         </div>
       </div>
       <div className="drawer-body">
+        <section className="card prep-card">
+          <div className="card-head">
+            <h3 className="h2">상담 준비 요약</h3>
+            <span className="badge b-info">자동 정리 · 참고용</span>
+          </div>
+          {prep.map((s) => (
+            <div key={s.title} className="prep-sec">
+              <div className="sec-title">{s.title}</div>
+              <ul className="prep-lines">
+                {s.lines.map((l, i) => (
+                  <li key={i} className={l.startsWith("  - ") ? "prep-sub" : undefined}>{l.replace(/^  - /, "")}</li>
+                ))}
+              </ul>
+              {s.points.length > 0 && (
+                <ul className="prep-points">
+                  {s.points.map((p, i) => <li key={i}>{p}</li>)}
+                </ul>
+              )}
+            </div>
+          ))}
+          <p className="hint">고객 응답을 규칙에 따라 정리한 것이에요. 인수 가능 여부·보험료 판단이 아니며, 고지는 청약 단계 공식 절차로 다시 받아야 해요.</p>
+        </section>
+        {deid && <AiSummaryCard id={r.id} text={deid.text} excludedModules={deid.excludedModules} exportReady={res.aiExportReady} exportedAt={r.aiExportedAt} />}
         <section className="card">
           <h3 className="h2">동의 내역</h3>
           <dl className="kv">

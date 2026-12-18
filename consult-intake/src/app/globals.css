@@ -250,3 +250,23 @@ table.list tr.sel td { background: var(--accent-bg); }
 @media print { body * { display: none !important; } }
 fieldset.field { border: 0; padding: 0; margin-left: 0; margin-right: 0; min-width: 0; }
 fieldset.field > legend { padding: 0; }
+
+/* 2단계: 상담 준비 요약·AI 요약·미리보기 */
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+.card-head .h2 { margin: 0; }
+.b-info { background: #e8eef6; color: var(--primary); }
+.b-ok { background: #e6f4ea; color: #1e6b34; }
+.prep-card { border-color: #c9d6e6; }
+.prep-sec + .prep-sec { border-top: 1px dashed var(--line); }
+.prep-lines { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 15px; }
+.prep-lines li.prep-sub { padding-left: 14px; color: var(--text-sub); font-size: 14px; }
+.prep-points { margin: 10px 0 12px; padding: 10px 12px 10px 30px; background: var(--warn-bg); border: 1px solid var(--warn-line); border-radius: 10px; font-size: 14px; display: grid; gap: 4px; }
+.ai-text { white-space: pre-wrap; word-break: break-word; background: #f3f5f7; border-radius: 10px; padding: 12px 14px; font: inherit; font-size: 14px; line-height: 1.6; margin: 10px 0; max-height: 280px; overflow: auto; }
+.btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.btn-row form { margin: 0; }
+.preview-bar { position: sticky; top: 0; z-index: 20; background: #191f28; color: #fff; padding: 10px 16px; font-size: 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.preview-bar a { color: #fff; text-decoration: underline; }
+/* 서버 폼용 칩: 체크 상태를 CSS로 표시 */
+.chip-css .box { color: transparent; font-size: 14px; font-weight: 700; }
+.chip-css:has(input:checked) { background: var(--accent-bg); border: 2px solid var(--accent-line); padding: 11px 13px; font-weight: 700; }
+.chip-css:has(input:checked) .box { background: var(--accent-line); border-color: var(--accent-line); color: #fff; }

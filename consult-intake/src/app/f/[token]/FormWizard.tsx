@@ -15,6 +15,8 @@ interface Props {
   planner: { display: string; phone: string; name: string };
   retentionDays: number;
   expiresAt: string;
+  /** 관리자 미리보기: 서버로 아무것도 보내지 않는다 */
+  preview?: boolean;
 }
 
 type SectionStep = { key: string; m: ModuleDef; s: SectionDef; first: boolean; fields: FieldDef[]; moduleNo: number };
@@ -25,7 +27,7 @@ const isSection = (s: Step): s is SectionStep => "fields" in s;
 const fmtDate = (iso: string) =>
   new Intl.DateTimeFormat("ko-KR", { month: "long", day: "numeric", weekday: "short", timeZone: "Asia/Seoul" }).format(new Date(iso));
 
-export default function FormWizard({ token, modules, consentDoc, planner, retentionDays, expiresAt }: Props) {
+export default function FormWizard({ token, modules, consentDoc, planner, retentionDays, expiresAt, preview = false }: Props) {
   const [consent, setConsent] = useState<ConsentChoice>({ required: false, optional: false, sensitive: false });
   const [answers, setAnswers] = useState<Raw>({});
   const [stepKey, setStepKey] = useState("intro");
@@ -64,7 +66,7 @@ export default function FormWizard({ token, modules, consentDoc, planner, retent
   const result = useMemo(() => processAnswers(modules, consent, answers), [modules, consent, answers]);
 
   // 입력 도중 창을 닫으려 하면 확인(입력값은 브라우저에 저장하지 않으므로 닫으면 사라짐)
-  const dirty = Object.keys(answers).length > 0 && !done;
+  const dirty = Object.keys(answers).length > 0 && !done && !preview;
   useEffect(() => {
     if (!dirty) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -130,6 +132,12 @@ export default function FormWizard({ token, modules, consentDoc, planner, retent
     if (firstBad) {
       go(firstBad.key);
       setShowErrors(true);
+      return;
+    }
+    if (preview) {
+      setDone(true);
+      setAnswers({});
+      window.scrollTo({ top: 0 });
       return;
     }
     setSubmitting(true);
@@ -207,6 +215,7 @@ export default function FormWizard({ token, modules, consentDoc, planner, retent
         {top}
         <div className="card center" style={{ marginTop: 24, padding: "32px 22px" }}>
           <div className="done-icon"><DoneIcon /></div>
+          {preview && <p className="notice" style={{ marginTop: 0 }}>미리보기라 실제로 제출되지 않았어요. 고객에게는 아래 화면이 보여요.</p>}
           <h1 className="title">제출이 완료되었습니다</h1>
           <p style={{ margin: "10px 0 0" }}>
             {planner.display}에게 안전하게 전달되었어요.

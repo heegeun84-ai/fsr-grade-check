@@ -2,7 +2,7 @@
 // 스프레드시트를 서비스 계정 이메일에 '편집자'로 공유해야 한다(README 참고).
 // 응답(answers)은 이미 필드 단위로 암호화된 상태로 들어온다.
 import { JWT } from "google-auth-library";
-import type { LogEntry, RequestRecord, Store } from "./types";
+import type { AiSummaryRow, LogEntry, RequestRecord, Store } from "./types";
 
 const REQ = "requests";
 const LOG = "logs";
@@ -19,9 +19,13 @@ const REQ_COLS = [
   "consent",
   "answers",
   "moduleVersions",
+  "aiExportedAt",
 ] as const;
 const LOG_COLS = ["at", "action", "requestId", "actor", "note"] as const;
-const LAST_REQ_COL = String.fromCharCode(64 + REQ_COLS.length); // L
+const LAST_REQ_COL = String.fromCharCode(64 + REQ_COLS.length); // M
+// AI 요약은 '다른' 스프레드시트(AI 에이전트와 공유하는 폴더에 둔 파일)에 쓴다.
+const AI = "ai_summaries";
+const AI_COLS = ["summaryId", "exportedAt", "text", "json"] as const;
 
 function toRow(r: RequestRecord): string[] {
   return [
@@ -37,6 +41,7 @@ function toRow(r: RequestRecord): string[] {
     r.consent ? JSON.stringify(r.consent) : "",
     r.answers ? JSON.stringify(r.answers) : "",
     r.moduleVersions ? JSON.stringify(r.moduleVersions) : "",
+    r.aiExportedAt ?? "",
   ];
 }
 
@@ -55,6 +60,7 @@ function fromRow(row: string[]): RequestRecord {
     consent: g(9) ? JSON.parse(g(9)) : undefined,
     answers: g(10) ? JSON.parse(g(10)) : undefined,
     moduleVersions: g(11) ? JSON.parse(g(11)) : undefined,
+    aiExportedAt: g(12) || undefined,
   };
 }
 
@@ -62,8 +68,10 @@ export class SheetsStore implements Store {
   private client: JWT;
   private base: string;
   private ready: Promise<Record<string, number>> | null = null;
+  private aiBase: string | null;
+  private aiReady: Promise<number> | null = null;
 
-  constructor(spreadsheetId: string, serviceAccountJsonBase64: string) {
+  constructor(spreadsheetId: string, serviceAccountJsonBase64: string, aiSpreadsheetId?: string) {
     const creds = JSON.parse(Buffer.from(serviceAccountJsonBase64, "base64").toString("utf8"));
     this.client = new JWT({
       email: creds.client_email,
@@ -71,11 +79,60 @@ export class SheetsStore implements Store {
       scopes: ["https://www.googleapis.com/auth/spreadsheets"],
     });
     this.base = `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(spreadsheetId)}`;
+    if (aiSpreadsheetId && aiSpreadsheetId === spreadsheetId) throw new Error("AI_SUMMARY_SPREADSHEET_ID는 원본 저장용 시트와 다른 파일이어야 합니다.");
+    this.aiBase = aiSpreadsheetId ? `https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(aiSpreadsheetId)}` : null;
   }
 
-  private async call<T = unknown>(method: string, url: string, data?: unknown): Promise<T> {
-    const res = await this.client.request<T>({ method: method as "GET", url: this.base + url, data });
+  private async call<T = unknown>(method: string, url: string, data?: unknown, base = this.base): Promise<T> {
+    const res = await this.client.request<T>({ method: method as "GET", url: base + url, data });
     return res.data;
+  }
+
+  // ── AI 요약 시트 ──
+  aiExportReady() {
+    return this.aiBase !== null;
+  }
+
+  private aiSetup(): Promise<number> {
+    const base = this.aiBase;
+    if (!base) throw new Error("AI_SUMMARY_SPREADSHEET_ID가 설정되지 않았습니다.");
+    if (!this.aiReady) {
+      this.aiReady = (async () => {
+        const meta = await this.call<{ sheets: { properties: { title: string; sheetId: number } }[] }>("GET", "?fields=sheets.properties(title,sheetId)", undefined, base);
+        const found = meta.sheets.find((s) => s.properties.title === AI);
+        if (found) return found.properties.sheetId;
+        const r = await this.call<{ replies: { addSheet: { properties: { sheetId: number } } }[] }>("POST", ":batchUpdate", { requests: [{ addSheet: { properties: { title: AI } } }] }, base);
+        await this.call("PUT", `/values/${AI}!A1?valueInputOption=RAW`, { values: [[...AI_COLS]] }, base);
+        return r.replies[0].addSheet.properties.sheetId;
+      })().catch((e) => {
+        this.aiReady = null;
+        throw e;
+      });
+    }
+    return this.aiReady;
+  }
+
+  private async aiRowNumber(summaryId: string): Promise<number> {
+    await this.aiSetup();
+    const r = await this.call<{ values?: string[][] }>("GET", `/values/${AI}!A2:A`, undefined, this.aiBase!);
+    const i = (r.values ?? []).findIndex((v) => v[0] === summaryId);
+    return i < 0 ? -1 : i + 2;
+  }
+
+  async upsertAiSummary(row: AiSummaryRow) {
+    const values = [[row.summaryId, row.exportedAt, row.text, row.json]];
+    const n = await this.aiRowNumber(row.summaryId);
+    if (n > 0) await this.call("PUT", `/values/${AI}!A${n}:D${n}?valueInputOption=RAW`, { values }, this.aiBase!);
+    else await this.call("POST", `/values/${AI}!A1:append?valueInputOption=RAW&insertDataOption=INSERT_ROWS`, { values }, this.aiBase!);
+  }
+
+  async deleteAiSummary(summaryId: string) {
+    if (!this.aiBase) return false;
+    const sheetId = await this.aiSetup();
+    const n = await this.aiRowNumber(summaryId);
+    if (n < 0) return false;
+    await this.call("POST", ":batchUpdate", { requests: [{ deleteDimension: { range: { sheetId, dimension: "ROWS", startIndex: n - 1, endIndex: n } } }] }, this.aiBase);
+    return true;
   }
 
   /** 탭이 없으면 만들고 헤더를 쓴다. 탭 이름 → sheetId */

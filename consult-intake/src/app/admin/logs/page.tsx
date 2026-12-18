@@ -5,6 +5,7 @@ export const dynamic = "force-dynamic";
 const LABEL: Record<string, string> = {
   create: "링크 생성",
   reissue: "링크 재발급",
+  ai_export: "AI 요약 내보내기",
   submit: "고객 제출",
   view: "열람",
   destroy: "수동 파기",

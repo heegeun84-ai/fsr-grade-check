@@ -12,6 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         <span className="brand">상담 정보 관리</span>
         <nav>
           <Link href="/admin">요청 관리</Link>
+          <Link href="/admin/preview">미리보기</Link>
           <Link href="/admin/logs">접근·파기 기록</Link>
           {!devBypass() && <a href="/api/auth/signout">로그아웃</a>}
         </nav>

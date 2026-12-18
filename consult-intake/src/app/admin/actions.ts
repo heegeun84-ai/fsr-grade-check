@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { requireAdmin } from "@/lib/auth";
 import { appUrl, planner, retentionDays } from "@/lib/env";
 import { inviteMessage } from "@/lib/message";
-import { createRequest, destroyRequest, reissueLink } from "@/lib/service";
+import { createRequest, destroyRequest, exportAiSummary, reissueLink } from "@/lib/service";
 import { getStore } from "@/lib/store";
 
 export interface LinkState {
@@ -60,4 +60,20 @@ export async function destroyAction(_prev: { error?: string }, form: FormData): 
   if (confirmAlias !== rec.alias) return { error: "별칭이 일치하지 않습니다." };
   await destroyRequest(id, actor, "관리자 수동 파기");
   redirect("/admin?destroyed=1");
+}
+
+export interface ExportState {
+  error?: string;
+  exportedAt?: string;
+  summaryId?: string;
+}
+
+export async function exportAiAction(_prev: ExportState, form: FormData): Promise<ExportState> {
+  const actor = await requireAdmin();
+  try {
+    const r = await exportAiSummary(String(form.get("id") ?? ""), actor);
+    return { exportedAt: new Date().toISOString(), summaryId: r.summaryId };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : "내보내지 못했습니다." };
+  }
 }

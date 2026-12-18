@@ -48,6 +48,11 @@ export function hashToken(token: string): string {
   return createHmac("sha256", subKey("link-token")).update(token).digest("hex");
 }
 
+/** AI 요약 시트용 식별자: 요청 id에서 HMAC으로 만든다(시트만으로는 요청과 연결 불가, 파기 시 같은 값으로 찾아 삭제). */
+export function aiSummaryId(requestId: string): string {
+  return "S-" + createHmac("sha256", subKey("ai-summary-id")).update(requestId).digest("hex").slice(0, 16);
+}
+
 export function safeEqual(a: string, b: string): boolean {
   const ab = Buffer.from(a);
   const bb = Buffer.from(b);

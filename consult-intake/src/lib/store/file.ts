@@ -1,11 +1,13 @@
 // 개발·테스트 전용 저장소(.data/store.json). 운영(production)에서는 사용할 수 없다.
 import fs from "node:fs";
 import path from "node:path";
-import type { LogEntry, RequestRecord, Store } from "./types";
+import type { AiSummaryRow, LogEntry, RequestRecord, Store } from "./types";
 
 interface Data {
   requests: RequestRecord[];
   logs: LogEntry[];
+  /** 운영에서는 별도 스프레드시트에 해당 */
+  aiSummaries?: AiSummaryRow[];
 }
 
 export class FileStore implements Store {
@@ -66,5 +68,27 @@ export class FileStore implements Store {
   }
   async listLogs(limit = 200) {
     return this.read().logs.slice(-limit).reverse();
+  }
+  aiExportReady() {
+    return true;
+  }
+  upsertAiSummary(row: AiSummaryRow) {
+    return this.tx((d) => {
+      const list = (d.aiSummaries ??= []);
+      const i = list.findIndex((x) => x.summaryId === row.summaryId);
+      if (i >= 0) list[i] = row;
+      else list.push(row);
+    });
+  }
+  deleteAiSummary(summaryId: string) {
+    return this.tx((d) => {
+      const before = d.aiSummaries?.length ?? 0;
+      d.aiSummaries = (d.aiSummaries ?? []).filter((x) => x.summaryId !== summaryId);
+      return d.aiSummaries.length < before;
+    });
+  }
+  /** 테스트용 */
+  async listAiSummaries() {
+    return this.read().aiSummaries ?? [];
   }
 }
