@@ -36,11 +36,13 @@ th:first-child,td:first-child{text-align:left}
 .ceo .row b{font-size:14px}
 .ceo .row .k{color:var(--sub)}
 .foot{margin-top:10px;font-size:10.5px;color:var(--mute);display:flex;justify-content:space-between}
+.tab{font-size:12px;padding:4px 12px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--sub);font-weight:500}.tab.on{background:var(--steel);color:#fff;border-color:var(--steel);font-weight:700}
+.bar{height:10px;border-radius:5px;background:#f1f3f6;position:relative;margin:6px 0 3px}.bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
 svg text{font-family:'Noto Sans KR',sans-serif}
 </style></head><body>
 <header>
   <div><h1><span>(주)신광철강</span> 경영관리 대시보드</h1>
-  <div class="meta" style="margin-top:4px">대전 대덕구 대화동 · 강관·형강 중심 철강 종합유통 · 1986 창업 / 1994 법인전환 | 기준월 2026.11 | 단위: 억원·톤·천원/톤</div></div>
+  <div class="meta" style="margin-top:4px">대전 대덕구 대화동 · 강관·형강 중심 철강 종합유통 · 1986 창업 / 1994 법인전환 | 기준월 2026.11 | 단위: 억원·톤·천원/톤</div><div style="display:flex;gap:6px;margin-top:8px"><span class="tab on">신광철강(주)</span><span class="tab">신광스틸(주)</span><span class="tab">그룹 합산</span></div></div>
   <div class="meta"><span class="badge">예시 데이터 · 실데이터 연동 전 시안</span><span>업데이트 2026-12-16 09:00 (ERP·은행·시세 자동수집)</span></div>
 </header>
 
@@ -87,6 +89,35 @@ svg text{font-family:'Noto Sans KR',sans-serif}
     <div class="row"><span class="k">가업상속공제 업력 (개인 1986~ 통산 시 40년)</span><span><b>한도 600억</b> <span class="pill p-y">통산요건 확인</span></span></div>
     <div class="row"><span class="k">연매출 추이 (공개자료) 21년→24년</span><span><b>499→375억</b> <span class="pill p-r">−25%</span></span></div>
   </div>
+  <div class="card" style="grid-column:span 5">
+    <h3>법인별 비교 · 그룹 합산</h3><div class="cap">합산 = 법인 간 내부거래(매출·채권) 제거 후</div>
+    <table><tr><th>지표 (11월)</th><th>신광철강(주)</th><th>신광스틸(주)</th><th>그룹 합산</th></tr>
+    <tr><td>월 매출액</td><td>31.2억</td><td>19.6억</td><td><b>47.9억</b></td></tr>
+    <tr><td>매출총이익률</td><td>8.4%</td><td>6.9%</td><td><b>7.9%</b></td></tr>
+    <tr><td>재고 (회전일수)</td><td>4,090t (37일)</td><td>1,860t (27일)</td><td><b>5,950t</b></td></tr>
+    <tr><td>매출채권</td><td>70.1억</td><td>38.4억</td><td><b>106.4억</b></td></tr>
+    <tr><td>차입금</td><td>60억</td><td>22억</td><td><b>82억</b></td></tr>
+    <tr><td>주요 공급 제조사</td><td>세아제강</td><td>동국제강·세아제강</td><td>—</td></tr></table>
+  </div>
+  <div class="card" style="grid-column:span 4">
+    <h3>법인 간 내부거래 모니터</h3><div class="cap">일감몰아주기·부당행위계산부인 사전 점검</div>
+    <div style="font-size:12.5px;display:flex;justify-content:space-between;margin-top:4px"><span>신광철강 → 신광스틸 매출</span><b>1.7억</b></div>
+    <div style="font-size:12.5px;display:flex;justify-content:space-between;margin-top:5px"><span>신광스틸 → 신광철강 매출</span><b>1.2억</b></div>
+    <div style="font-size:12px;color:var(--sub);margin-top:10px;display:flex;justify-content:space-between"><span>신광스틸 특수관계법인 거래비율 (연누계)</span><b style="color:var(--ink)">6.1% / 기준 50%</b></div>
+    <div class="bar"><i style="width:12.2%;background:var(--good)"></i><span style="position:absolute;left:100%;top:-3px;width:2px;height:16px;background:var(--bad)"></span></div>
+    <div style="font-size:12px;color:var(--sub);margin-top:9px;display:flex;justify-content:space-between"><span>내부거래 단가 − 외부 평균단가 (괴리율)</span><b style="color:var(--ink)">+1.2% / 기준 5%</b></div>
+    <div class="bar"><i style="width:24%;background:var(--good)"></i></div>
+    <div style="font-size:11px;color:var(--mute);margin-top:6px">거래비율 기준: 상증법 §45의3 중소기업 정상거래비율 · 괴리율 기준: 법인세법 시행령 §88③ (시가 대비 5% 또는 3억)</div>
+  </div>
+  <div class="card" style="grid-column:span 3">
+    <h3>공동비용 배분 · 정산</h3><div class="cap">야적장·크레인·차량·관리인력 공동 사용</div>
+    <div style="font-size:12.5px;display:flex;justify-content:space-between;margin-top:4px"><span>11월 공동비용</span><b>1.8억</b></div>
+    <div style="font-size:12.5px;display:flex;justify-content:space-between;margin-top:6px"><span>배분 기준</span><b>매출액 61 : 39</b></div>
+    <div style="font-size:12.5px;display:flex;justify-content:space-between;margin-top:6px"><span>신광스틸 부담분</span><b>0.70억</b></div>
+    <div style="font-size:12.5px;display:flex;justify-content:space-between;margin-top:6px"><span>미청구·미정산 누계</span><b class="dn">0.4억</b></div>
+    <div style="margin-top:10px"><span class="pill p-r">정산 필요</span> <span style="font-size:11px;color:var(--sub)">세금계산서 발행 누락 시 부가세·부당행위 리스크</span></div>
+  </div>
+
 </div>
 <div class="foot"><span>※ 회사 개요·연매출 추이(채용정보 사이트 공개자료) 외 모든 수치는 기획 시안용 예시 값이며 실제 (주)신광철강 재무·거래 데이터가 아닙니다. 실데이터는 ERP·전자세금계산서·은행 API·철강 시세 연동 후 반영.</span><span>데이터원: ERP(판매·구매·재고) · 홈택스 전자세금계산서 · 은행 오픈뱅킹 · 철강 유통시세</span></div>
 
